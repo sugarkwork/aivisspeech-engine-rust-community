@@ -1,0 +1,28 @@
+[package]
+name = "aivisspeech-engine-rust"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+cuda = ["sbv2_core/cuda"]
+
+[dependencies]
+sbv2_core = { path = "../runtime/sbv2/crates/sbv2_core", default-features = false, features = ["dynamic", "aivmx"] }
+tiny_http = "=0.12.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+base64 = "0.22.1"
+md5 = "=0.8.1"
+ort = { git = "https://github.com/pykeio/ort.git", rev = "2de34065983a5c034f5afcc072b23b99479f465b", version = "2.0.0-rc.9", features = ["load-dynamic"] }
+
+tokenizers = { version = "0.22.2", default-features = false }
+unicode-normalization = "=0.1.26"
+serde_yaml_ng = "=0.10.0"
+crc32fast = "=1.5.6"
+libloading = "=0.9.1"
+ureq = "=3.6.0"
+
+[build-dependencies]
+base64 = "0.22.1"
+serde_json = "1.0"

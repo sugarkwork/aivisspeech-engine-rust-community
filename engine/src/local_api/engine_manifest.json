@@ -1,0 +1,30 @@
+{
+  "manifest_version": "0.13.1",
+  "name": "AivisSpeech Engine Rust (unofficial)",
+  "brand_name": "AivisSpeech Rust (unofficial)",
+  "uuid": "17ea4aa1-fe47-5ece-bf21-842c7f23facc",
+  "url": "https://github.com/sugarkwork/aivisspeech-engine-rust-community",
+  "icon": "",
+  "default_sampling_rate": 44100,
+  "frame_rate": 172.265625,
+  "terms_of_service": "",
+  "update_infos": [],
+  "dependency_licenses": [],
+  "supported_vvlib_manifest_version": null,
+  "supported_features": {
+    "adjust_mora_pitch": false,
+    "adjust_phoneme_length": false,
+    "adjust_speed_scale": true,
+    "adjust_pitch_scale": true,
+    "adjust_intonation_scale": true,
+    "adjust_volume_scale": true,
+    "adjust_pause_length": false,
+    "interrogative_upspeak": false,
+    "synthesis_morphing": false,
+    "sing": false,
+    "manage_library": false,
+    "return_resource_url": false,
+    "apply_katakana_english": true,
+    "streaming_synthesis": false
+  }
+}
