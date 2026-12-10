@@ -17,3 +17,7 @@ target/
 *.m4a
 *.zip
 *.log
+*.aivpk
+*.seed
+*.key
+*.pub

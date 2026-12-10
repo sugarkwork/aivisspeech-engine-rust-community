@@ -1,9 +1,10 @@
 mod aivmx_storage;
+mod protected_bank;
 mod local_api;
 mod prepared_replay;
 mod presets;
 mod native_acoustic;
-mod aivmx_metadata;
+mod mix;
 mod tsqyomi_native;
 mod voice_bank;
 
@@ -206,7 +207,9 @@ fn inspect_tsqyomi_candidates() -> Result<()> {
 }
 
 fn main() -> ExitCode {
-    let outcome = if env::args_os().nth(1).is_some_and(|v| v == "serve" || v == "serve-tsqyomi") {
+    let outcome = if env::args_os().nth(1).is_some_and(|v| v == "serve-game-pack") {
+        local_api::game_pack::run()
+    } else if env::args_os().nth(1).is_some_and(|v| v == "serve" || v == "serve-tsqyomi") {
         local_api::run()
     } else if env::args_os().nth(1).is_some_and(|v| v == "replay-prepared") {
         prepared_replay::run()

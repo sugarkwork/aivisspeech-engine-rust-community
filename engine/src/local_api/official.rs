@@ -691,7 +691,7 @@ fn from_data_url(data: &str) -> &str {
 fn speaker_details(
     manifest: &Value,
     speaker: &Value,
-    styles: &std::collections::BTreeMap<i64, crate::aivmx_metadata::StyleSlot>,
+    styles: &std::collections::BTreeMap<i64, crate::mix::StyleSlot>,
 ) -> Option<Value> {
     let uuid = speaker.get("speaker_uuid")?.as_str()?;
     let row = manifest.get("speakers")?.as_array()?.iter().find(|r| {

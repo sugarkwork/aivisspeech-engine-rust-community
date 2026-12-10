@@ -19,7 +19,7 @@ struct Model {
     size: u64,
     manifest: Value,
     speakers: Vec<Value>,
-    styles: BTreeMap<i64, crate::aivmx_metadata::StyleSlot>,
+    styles: BTreeMap<i64, crate::mix::StyleSlot>,
     stamp: Option<Stamp>,
 }
 
@@ -88,7 +88,7 @@ fn prepare_directory(path: &Path, create: bool) -> std::io::Result<PathBuf> {
 
 fn load_file(path: &Path) -> crate::Result<Vec<u8>> {
     no_link(path)?;
-    Ok(crate::aivmx_storage::load(path)?)
+    Ok(crate::aivmx_storage::read_stored(path)?)
 }
 
 fn invalid_model(error: impl std::fmt::Display) -> Reply {
@@ -96,17 +96,17 @@ fn invalid_model(error: impl std::fmt::Display) -> Reply {
 }
 
 fn parse_row(bytes: &[u8], path: &Path) -> Http<(String, Model)> {
-    crate::aivmx_storage::check_format(bytes).map_err(invalid_model)?;
+    let decoded = crate::aivmx_storage::decode(bytes).map_err(invalid_model)?;
     let manifest = serde_json::from_slice(
-        crate::aivmx_metadata::read_aivmx_manifest(bytes).map_err(|_| invalid_model(
+        crate::mix::read_aivmx_manifest(&decoded).map_err(|_| invalid_model(
             "Failed to decode AIVM metadata. This file is not an AIVMX (ONNX) file."
         ))?,
     ).map_err(invalid_model)?;
-    let catalogue = crate::aivmx_metadata::read_speaker_catalog(bytes).map_err(invalid_model)?;
+    let catalogue = crate::mix::read_speaker_catalog(&decoded).map_err(invalid_model)?;
     row_from_manifest(manifest, path, bytes.len() as u64, catalogue)
 }
 
-fn row_from_manifest(manifest: Value, path: &Path, size: u64, catalogue: crate::aivmx_metadata::SpeakerCatalogue) -> Http<(String, Model)> {
+fn row_from_manifest(manifest: Value, path: &Path, size: u64, catalogue: crate::mix::SpeakerCatalogue) -> Http<(String, Model)> {
     let id = manifest["uuid"].as_str().filter(|s| uuid(s)).ok_or_else(|| invalid_model("invalid model UUID"))?.to_ascii_lowercase();
     let version = manifest["manifest_version"].as_str().ok_or_else(|| invalid_model("missing manifest_version"))?;
     if !matches!(version, "1.0" | "1.0.0") {

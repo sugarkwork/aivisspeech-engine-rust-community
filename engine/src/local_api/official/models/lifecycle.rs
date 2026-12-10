@@ -337,7 +337,7 @@ fn scan_file(file: &Path, cache: &Cache) -> Option<(String, Model)> {
         return None;
     }
     let cached = cache.files.get(file).filter(|entry| entry.stamp == stamp).and_then(|entry| {
-        let catalog = crate::aivmx_metadata::catalog_from_manifest(&entry.manifest).ok()?;
+        let catalog = crate::mix::catalog_from_manifest(&entry.manifest).ok()?;
         row_from_manifest(entry.manifest.clone(), file, stamp.size, catalog).ok()
     });
     let (id, mut row) = match cached {

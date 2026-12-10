@@ -5,7 +5,7 @@ use super::user_dictionary_store::Edit;
 use super::{MAX_TEXT_BYTES, Result, validate_wav};
 use crate::voice_bank::VoiceBank;
 use serde::{
-    Deserializer, Serialize, Serializer,
+    Deserialize, Deserializer, Serialize, Serializer,
     de::{Error as _, MapAccess, Visitor},
     ser::{Error as _, SerializeMap},
 };
@@ -14,6 +14,7 @@ use std::{env, fmt, io::Read, path::Path};
 use tiny_http::{Header, Method, Request, Response, Server};
 
 mod official;
+pub(crate) mod game_pack;
 mod cors;
 mod profile_files;
 mod wave_io;
@@ -40,9 +41,29 @@ fn token_eq(active: &[u8], got: &[u8]) -> bool {
     active.len() == got.len() && active.iter().zip(got).fold(0, |x, (a,b)| x | (a ^ b)) == 0
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MixRequest { model_a: String, model_b: String, ratio_b: f32 }
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SynthRequest { voice: String, text: String }
+
 fn is_content(req: &Request, expected: &str)->bool {
     req.headers().iter().any(|h| h.field.equiv("Content-Type") &&
         h.value.as_str().split(';').next().is_some_and(|v| v.trim().eq_ignore_ascii_case(expected)))
+}
+
+fn json_post(mut req: Request)->Option<(Request, Vec<u8>)> {
+    if req.method()!=&Method::Post {fail(req,405,"POST required");return None;}
+    if !is_content(&req,"application/json") {fail(req,415,"send application/json");return None;}
+    let Some(len)=req.body_length() else {fail(req,411,"length required");return None;};
+    if len==0 || len>8192 {fail(req,413,"body length invalid");return None;}
+    let mut bytes=Vec::with_capacity(len);
+    if req.as_reader().take(len as u64+1).read_to_end(&mut bytes).is_err() || bytes.len()!=len {
+        fail(req,400,"incomplete body");return None;
+    }
+    Some((req,bytes))
 }
 
 struct DictionaryJson<'a>(&'a Dictionary, bool);
@@ -176,6 +197,30 @@ fn handle(mut req: Request, voice: &mut VoiceBank, credential: &str,opt:&mut Opt
     }
     if req.url() == "/health" && req.method() == &Method::Get {
         return send(req, 200, "text/plain; charset=utf-8", b"ready".to_vec());
+    }
+    if req.url()=="/v1/cache" && req.method()==&Method::Get {
+        return send(req,200,"application/json",voice.stats().to_string().into_bytes());
+    }
+    if req.url()=="/v1/mixes" {
+        let Some((req,bytes))=json_post(req) else {return;};
+        let Ok(params)=serde_json::from_slice::<MixRequest>(&bytes) else {return fail(req,400,"invalid mix request");};
+        return match voice.mix(&params.model_a,&params.model_b,params.ratio_b) {
+            Ok((id,hit)) => send(req,200,"application/json",serde_json::json!({"voice":id,"cache_hit":hit}).to_string().into_bytes()),
+            Err(e) if e.to_string().starts_with("mix permission") => fail(req,403,"mixed use not enabled for both models"),
+            Err(e) if e.to_string().starts_with("incompatible AIVMX") => fail(req,422,"incompatible AIVMX wiring, tensors, or metadata"),
+            Err(e) if e.to_string().contains("unknown") || e.to_string().contains("ratio") => fail(req,400,"unknown model or invalid ratio"),
+            Err(_) => fail(req,500,"mix initialization failed"),
+        };
+    }
+    if req.url()=="/v1/synthesize" {
+        let Some((req,bytes))=json_post(req) else {return;};
+        let Ok(params)=serde_json::from_slice::<SynthRequest>(&bytes) else {return fail(req,400,"invalid synthesis request");};
+        if params.text.len()>MAX_TEXT_BYTES || params.text.trim().is_empty() {return fail(req,400,"invalid text size");}
+        return match synthesis(voice,opt,&params.voice,&params.text) {
+            Ok(wav) if validate_wav(&wav).is_ok() => send(req,200,"audio/wav",wav),
+            Err(e) if e.to_string().contains("unknown or evicted") => fail(req,404,"unknown or evicted voice ID"),
+            _ => fail(req,500,"synthesis failed"),
+        };
     }
     if req.url() != "/synthesize" { return fail(req, 404, "not found"); }
     if req.method() != &Method::Post { return fail(req, 405, "POST required"); }

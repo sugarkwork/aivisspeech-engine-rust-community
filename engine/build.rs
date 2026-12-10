@@ -47,6 +47,22 @@ fn reference_response(path: &Path) -> Result<Value, Box<dyn std::error::Error>> 
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    println!("cargo:rerun-if-env-changed=AIVIS_GAME_PACK_PUBLIC_KEY");
+    let key_dst = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("game-pack-public.key");
+    let key = match env::var_os("AIVIS_GAME_PACK_PUBLIC_KEY") {
+        Some(path) => {
+            let path = PathBuf::from(path);
+            println!("cargo:rerun-if-changed={}", path.display());
+            let bytes = fs::read(path)?;
+            if bytes.len() != 32 {
+                return Err(invalid("game-pack public key must contain 32 raw bytes").into());
+            }
+            bytes
+        }
+        None => Vec::new(),
+    };
+    fs::write(key_dst, key)?;
+
     println!("cargo:rerun-if-env-changed=AIVIS_RS_ENGINE_MANIFEST_SOURCE");
     let crate_dir = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").unwrap());
     let supplied = env::var_os("AIVIS_RS_ENGINE_MANIFEST_SOURCE").map(PathBuf::from);
